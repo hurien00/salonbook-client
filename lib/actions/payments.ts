@@ -18,6 +18,8 @@ export type CheckoutVerifyResponse = {
   success: boolean;
   message?: string;
   alreadyVerified?: boolean;
+  /** True while the verified Stripe webhook is still finalizing the transaction. */
+  pending?: boolean;
   data?: Transaction;
   receipt?: PaymentReceipt;
 };

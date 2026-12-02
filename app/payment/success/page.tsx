@@ -23,6 +23,7 @@ function PaymentSuccessContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
+  const [pendingWebhook, setPendingWebhook] = useState(false);
 
   useEffect(() => {
     const verifyPayment = async () => {
@@ -36,6 +37,7 @@ function PaymentSuccessContent() {
         const res = await checkoutVerify(sessionId);
         if (res.success && res.receipt) {
           setReceipt(res.receipt);
+          setPendingWebhook(Boolean(res.pending));
         } else if (res.success && res.data) {
           const customer =
             typeof res.data.customerId === 'object' ? res.data.customerId : null;
@@ -129,7 +131,10 @@ function PaymentSuccessContent() {
             <strong className="text-stone-900">
               {formatPrice(receipt.amount)}
             </strong>{' '}
-            was received. Your salon appointment is now confirmed and paid.
+            was received by Stripe.{' '}
+            {pendingWebhook
+              ? 'We are finalizing your booking now. Your appointment will show as paid once the verified webhook is processed.'
+              : 'Your salon appointment is now confirmed and paid.'}
           </p>
         </div>
 
