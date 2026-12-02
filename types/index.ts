@@ -60,6 +60,18 @@ export interface Appointment {
   updatedAt?: string;
 }
 
+export interface Transaction {
+  _id: string;
+  appointmentId?: Appointment | string;
+  customerId?: User | string;
+  amount: number;
+  currency?: string;
+  stripeSessionId?: string;
+  status?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface AdminStats {
   totalCustomers: number;
   totalActiveServices: number;
