@@ -12,14 +12,19 @@ export const auth = betterAuth({
               type: "string",
               required: false,
               defaultValue: "customer",
-              // NOTE: input:true lets the sign-up form choose the role.
-              // For production, validate/force this server-side (see databaseHooks).
-              input: true,
+              // Public signup must never be able to choose a role.
+              input: false,
             },
           phone: {
               type: "string",
               required: false,
               input: true,
+            },
+          isBlocked: {
+              type: "boolean",
+              required: false,
+              defaultValue: false,
+              input: false,
             }
         }
     },
@@ -27,11 +32,8 @@ export const auth = betterAuth({
     enabled: true, 
   },
   /**
-   * Guarantee what actually lands in MongoDB:
-   * - sign-up with the "admin" option  -> role: "admin"
-   * - sign-up with the "customer" option -> role: "customer"
-   * - any missing/unknown value          -> role: "customer"
-   * No other string can ever be stored.
+   * Public signup always creates a customer. Admin accounts must be
+   * provisioned separately through trusted server/database tooling.
    */
   databaseHooks: {
     user: {
@@ -39,7 +41,7 @@ export const auth = betterAuth({
         before: async (user) => ({
           data: {
             ...user,
-            role: user.role === "admin" ? "admin" : "customer",
+            role: "customer",
           },
         }),
       },

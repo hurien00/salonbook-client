@@ -58,7 +58,7 @@ export default function ServiceDetailsPage() {
   useEffect(() => {
     if (!authLoading && !user && id) {
       toast.info('Please sign in to view full service details and book an appointment.');
-      router.replace(`/signin?redirect=${encodeURIComponent(`/services/${id}`)}`);
+      router.replace(`/unauthenticated?redirect=${encodeURIComponent(`/services/${id}`)}`);
       return;
     }
 
@@ -109,7 +109,7 @@ export default function ServiceDetailsPage() {
 
     if (!user) {
       toast.error('You must be signed in to submit an appointment request');
-      router.replace(`/signin?redirect=${encodeURIComponent(`/services/${id || ''}`)}`);
+      router.replace(`/unauthenticated?redirect=${encodeURIComponent(`/services/${id || ''}`)}`);
       return;
     }
 

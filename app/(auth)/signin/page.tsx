@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { authClient } from '@/lib/auth-client';
 import { Mail, Lock, LogIn, Scissors, AlertCircle } from 'lucide-react';
 
@@ -16,8 +16,15 @@ const initialForm: SignInFormData = {
   password: '',
 };
 
-export default function SignInPage() {
+function SignInForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawRedirect = searchParams.get('redirect');
+
+  // Only allow internal paths to avoid open redirects.
+  const redirectTo =
+    rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/';
+
   const [form, setForm] = useState<SignInFormData>(initialForm);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -38,7 +45,7 @@ export default function SignInPage() {
         email: form.email.trim(),
         password: form.password,
         rememberMe: true,
-        callbackURL: '/',
+        callbackURL: redirectTo,
       });
 
       console.log('sign in response', signInResponse, error);
@@ -49,7 +56,7 @@ export default function SignInPage() {
         return;
       }
       router.refresh();
-      router.push('/');
+      router.push(redirectTo);
     } catch (err) {
       console.error('Unexpected sign-in error:', err);
       setServerError('Failed to connect to the server. Please try again.');
@@ -61,7 +68,7 @@ export default function SignInPage() {
     setServerError(null);
     await authClient.signIn.social({
       provider: 'google',
-      callbackURL: '/',
+      callbackURL: redirectTo,
     });
   };
 
@@ -204,5 +211,13 @@ export default function SignInPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function SignInPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#faf9f8]" />}>
+      <SignInForm />
+    </Suspense>
   );
 }

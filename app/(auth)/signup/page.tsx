@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn, signUp } from '@/lib/auth-client';
-import { cn } from '@/lib/utils';
+import { uploadImageFile } from '@/lib/api';
 import {
   User,
   Mail,
@@ -12,24 +12,22 @@ import {
   Lock,
   Eye,
   EyeOff,
-  ShieldCheck,
-  Check,
   Loader2,
   Scissors,
   UserPlus,
+  Upload,
+  X,
 } from 'lucide-react';
-
-export type Role = 'customer' | 'admin';
 
 export type SignUpFormData = {
   name: string;
   email: string;
   phone: string;
   password: string;
-  role: Role;
+  image?: string;
 };
 
-type SignUpFields = Omit<SignUpFormData, 'role'> & {
+type SignUpFields = Omit<SignUpFormData, 'image'> & {
   confirmPassword: string;
   acceptedTerms: boolean;
 };
@@ -43,13 +41,10 @@ const initialForm: SignUpFields = {
   acceptedTerms: false,
 };
 
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
 const inputClass =
   'w-full rounded-xl border border-stone-300 bg-[#eaf0fb] py-3 pl-11 pr-4 text-sm text-stone-800 placeholder-stone-400 transition-shadow focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-500/30';
-
-const ROLE_OPTIONS: Array<{ value: Role; label: string; hint: string; icon: typeof User }> = [
-  { value: 'customer', label: 'Customer', hint: 'Book and manage appointments', icon: User },
-  { value: 'admin', label: 'Admin', hint: 'Manage salons and bookings', icon: ShieldCheck },
-];
 
 function GoogleIcon() {
   return (
@@ -77,17 +72,52 @@ function GoogleIcon() {
 export default function SignUpPage() {
   const router = useRouter();
   const [form, setForm] = useState<SignUpFields>(initialForm);
-  const [role, setRole] = useState<Role>('customer');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof SignUpFields, string>>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = event.target;
     setForm((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
     setErrors((prev) => ({ ...prev, [name]: undefined }));
     setServerError(null);
+  };
+
+  const handleImageSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setServerError('Please select a valid image file.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setServerError('Image size must be 5MB or less.');
+      return;
+    }
+
+    setServerError(null);
+    setImageFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleRemoveImage = () => {
+    setImageFile(null);
+    setPreviewUrl('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -126,12 +156,26 @@ export default function SignUpPage() {
     setLoading(true);
 
     try {
+      let imageUrl: string | undefined;
+      if (imageFile) {
+        try {
+          imageUrl = await uploadImageFile(imageFile);
+        } catch (uploadError) {
+          setServerError(
+            uploadError instanceof Error
+              ? `Photo upload failed: ${uploadError.message}`
+              : 'Photo upload failed. Please try again.',
+          );
+          return;
+        }
+      }
+
       const { error } = await signUp.email({
         name: form.name.trim(),
         email: form.email.trim(),
         password: form.password,
         phone: form.phone.trim() || undefined,
-        role,
+        image: imageUrl,
       });
 
       if (error) {
@@ -178,7 +222,7 @@ export default function SignUpPage() {
           </Link>
 
           <h1 className="mt-6 font-serif text-3xl font-bold tracking-tight text-stone-900">
-            {role === 'admin' ? 'Create your admin account' : 'Create your customer account'}
+            Create your account
           </h1>
           <p className="mt-2 text-sm text-stone-600">
             Already have an account?{' '}
@@ -191,6 +235,53 @@ export default function SignUpPage() {
         {/* Card */}
         <div className="mt-8 rounded-3xl border border-stone-200 bg-white px-6 py-8 shadow-sm sm:px-10">
           <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+            {/* Profile photo */}
+            <div className="flex flex-col items-center gap-3">
+              <div className="relative">
+                <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-amber-300 bg-[#eaf0fb]">
+                  {previewUrl ? (
+                    <img
+                      src={previewUrl}
+                      alt="Profile preview"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <User className="h-10 w-10 text-stone-400" />
+                  )}
+                </div>
+                {previewUrl && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveImage}
+                    aria-label="Remove profile photo"
+                    className="absolute -right-1 -top-1 rounded-full bg-white p-1 text-stone-500 shadow ring-1 ring-stone-200 transition-colors hover:text-rose-600"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-50"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {previewUrl ? 'Change photo' : 'Upload photo'}
+                </button>
+                <span className="text-[11px] text-stone-400">
+                  Optional · JPG, PNG, WEBP or GIF · max 5MB
+                </span>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={handleImageSelect}
+                className="sr-only"
+              />
+            </div>
+
             {/* Full Name */}
             <div>
               <label htmlFor="name" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-stone-700">
@@ -255,47 +346,6 @@ export default function SignUpPage() {
                 />
               </div>
             </div>
-
-            {/* Account type → sent to better-auth as `role` */}
-            <fieldset>
-              <legend className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-stone-700">
-                Account Type
-              </legend>
-              <div className="grid grid-cols-2 gap-3">
-                {ROLE_OPTIONS.map(({ value, label, hint, icon: Icon }) => {
-                  const active = role === value;
-
-                  return (
-                    <label
-                      key={value}
-                      className={cn(
-                        'relative cursor-pointer rounded-xl border p-3.5 transition-all',
-                        active
-                          ? 'border-[#c56117] bg-amber-50/70 ring-1 ring-[#c56117]/40'
-                          : 'border-stone-300 bg-white hover:border-stone-400 hover:bg-stone-50',
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="role"
-                        value={value}
-                        checked={active}
-                        onChange={() => setRole(value)}
-                        className="sr-only"
-                      />
-                      <span className="flex items-center gap-2">
-                        <Icon className={cn('h-4 w-4', active ? 'text-[#c56117]' : 'text-stone-400')} />
-                        <span className={cn('text-sm font-semibold', active ? 'text-[#422719]' : 'text-stone-700')}>
-                          {label}
-                        </span>
-                        {active && <Check className="ml-auto h-4 w-4 text-[#c56117]" />}
-                      </span>
-                      <span className="mt-1 block text-[11px] leading-snug text-stone-500">{hint}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
 
             {/* Password */}
             <div>

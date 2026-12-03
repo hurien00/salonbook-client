@@ -36,7 +36,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     // 1. Unauthenticated redirect
     if (!user) {
       toast.error('Please sign in to access your dashboard');
-      router.replace(`/signin?redirect=${encodeURIComponent(pathname)}`);
+      router.replace(`/unauthenticated?redirect=${encodeURIComponent(pathname)}`);
       return;
     }
 
