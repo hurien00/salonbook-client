@@ -3,8 +3,6 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import Navbar from '@/components/navbar';
-import Footer from '@/components/footer';
 import { checkoutVerify, PaymentReceipt } from '@/lib/actions/payments';
 import { formatPrice, formatDate } from '@/lib/utils';
 import {
@@ -234,21 +232,17 @@ function PaymentSuccessContent() {
 
 export default function PaymentSuccessPage() {
   return (
-    <>
-      <Navbar />
-      <main className="flex-1 bg-stone-50 py-16 flex items-center justify-center">
-        <Suspense
-          fallback={
-            <div className="flex items-center space-x-2 text-stone-600">
-              <Loader2 className="w-6 h-6 animate-spin text-amber-700" />
-              <span className="text-sm">Loading receipt...</span>
-            </div>
-          }
-        >
-          <PaymentSuccessContent />
-        </Suspense>
-      </main>
-      <Footer />
-    </>
+    <main className="flex flex-1 items-center justify-center bg-stone-50 py-16">
+      <Suspense
+        fallback={
+          <div className="flex items-center space-x-2 text-stone-600">
+            <Loader2 className="h-6 w-6 animate-spin text-amber-700" />
+            <span className="text-sm">Loading receipt...</span>
+          </div>
+        }
+      >
+        <PaymentSuccessContent />
+      </Suspense>
+    </main>
   );
 }

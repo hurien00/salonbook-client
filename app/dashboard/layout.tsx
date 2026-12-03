@@ -25,6 +25,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const role = user?.role ?? 'customer';
   const isBlocked = Boolean(user?.isBlocked);
 
+  const isAdminRoute = pathname.startsWith('/dashboard/admin');
+  const isCustomerRoute = pathname.startsWith('/dashboard/customer');
+  // Non-admin users must never be able to open admin-only pages.
+  const isUnauthorizedAdminAccess = role !== 'admin' && isAdminRoute;
+
   useEffect(() => {
     if (isPending) return;
 
@@ -42,15 +47,28 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       return;
     }
 
-    // 3. Role-based URL protection
-    if (role === 'customer' && pathname.startsWith('/dashboard/admin')) {
-      toast.error('Forbidden: You do not have administrator permissions');
-      router.replace('/dashboard/customer');
-    } else if (role === 'admin' && pathname.startsWith('/dashboard/customer')) {
+    // 3. Non-admins trying to reach admin pages are sent to the unauthorized screen
+    if (isUnauthorizedAdminAccess) {
+      toast.error('You are not authorized to access the admin area');
+      router.replace('/unauthorized');
+      return;
+    }
+
+    // 4. Admins are routed back to their console from customer pages
+    if (role === 'admin' && isCustomerRoute) {
       toast.info('Redirecting to Admin Console');
       router.replace('/dashboard/admin');
     }
-  }, [user, role, isBlocked, isPending, pathname, router]);
+  }, [
+    user,
+    role,
+    isBlocked,
+    isPending,
+    isUnauthorizedAdminAccess,
+    isCustomerRoute,
+    pathname,
+    router,
+  ]);
 
   if (isPending) {
     return (
@@ -92,6 +110,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             features at this time.
           </p>
         </div>
+      </div>
+    );
+  }
+
+  // Hide admin content while redirecting a non-admin user to /unauthorized.
+  if (isUnauthorizedAdminAccess) {
+    return (
+      <div className="flex min-h-[calc(100vh-4.5rem)] items-center justify-center bg-[#faf9f8]">
+        <Loader2 className="h-6 w-6 animate-spin text-[#c56117]" />
       </div>
     );
   }

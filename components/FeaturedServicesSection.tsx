@@ -10,81 +10,6 @@ import { Clock, Sparkles, ArrowRight, Loader2 } from 'lucide-react';
 const DEFAULT_SERVICE_IMAGE =
   'https://images.unsplash.com/photo-1562322140-8baeececf3df?auto=format&fit=crop&w=800&q=80';
 
-const FALLBACK_ACTIVE_SERVICES: Service[] = [
-  {
-    _id: 'featured-fallback-1',
-    serviceName: 'Signature Precision Haircut & Blowout',
-    category: 'Haircut & Styling',
-    description:
-      'Tailored haircut crafted to suit your face shape, finished with a nourishing wash and voluminous salon blowout.',
-    price: 1200,
-    duration: 60,
-    image:
-      'https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=800&q=80',
-    status: 'active',
-  },
-  {
-    _id: 'featured-fallback-2',
-    serviceName: 'Dimensional Balayage & Gloss Toning',
-    category: 'Hair Coloring',
-    description:
-      'Hand-painted soft highlights paired with a shine-boosting gloss toner for natural dimension and healthy hair.',
-    price: 4500,
-    duration: 150,
-    image:
-      'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80',
-    status: 'active',
-  },
-  {
-    _id: 'featured-fallback-3',
-    serviceName: 'Deep Keratin Smooth & Repair Therapy',
-    category: 'Hair Treatment',
-    description:
-      'Restorative keratin treatment that tames frizz, strengthens strands, and leaves hair silky and manageable.',
-    price: 3800,
-    duration: 120,
-    image:
-      'https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&w=800&q=80',
-    status: 'active',
-  },
-  {
-    _id: 'featured-fallback-4',
-    serviceName: '24K Gold Radiance Hydrating Facial',
-    category: 'Facial & Skincare',
-    description:
-      'Gentle exfoliation, deep pore cleansing, and an illuminating mask for a fresh, dewy, and radiant complexion.',
-    price: 2500,
-    duration: 75,
-    image:
-      'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=800&q=80',
-    status: 'active',
-  },
-  {
-    _id: 'featured-fallback-5',
-    serviceName: 'Soft Glam Evening & Party Makeover',
-    category: 'Makeup',
-    description:
-      'Luminous, long-wear makeup tailored to your features with custom eye styling and skin-smoothing prep.',
-    price: 3500,
-    duration: 90,
-    image:
-      'https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?auto=format&fit=crop&w=800&q=80',
-    status: 'active',
-  },
-  {
-    _id: 'featured-fallback-6',
-    serviceName: 'Luxury Spa Gel Manicure & Pedicure',
-    category: 'Manicure & Pedicure',
-    description:
-      'Complete nail grooming, exfoliating scrub, relaxing massage, and long-lasting polish for hands and feet.',
-    price: 1800,
-    duration: 90,
-    image:
-      'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=800&q=80',
-    status: 'active',
-  },
-];
-
 function getSafeImageSrc(src?: string): string {
   if (!src || typeof src !== 'string') return DEFAULT_SERVICE_IMAGE;
   const trimmed = src.trim();
@@ -124,23 +49,12 @@ export default function FeaturedServicesSection() {
           (item) => String(item.status || 'active').toLowerCase() === 'active',
         );
 
-        const combined: Service[] = [...activeFromDb];
-        for (const fallbackItem of FALLBACK_ACTIVE_SERVICES) {
-          if (combined.length >= 6) break;
-          const exists = combined.some(
-            (s) => s.serviceName.toLowerCase() === fallbackItem.serviceName.toLowerCase(),
-          );
-          if (!exists) {
-            combined.push(fallbackItem);
-          }
-        }
-
         if (isMounted) {
-          setServices(combined.slice(0, 6));
+          setServices(activeFromDb.slice(0, 6));
         }
       } catch {
         if (isMounted) {
-          setServices(FALLBACK_ACTIVE_SERVICES.slice(0, 6));
+          setServices([]);
         }
       } finally {
         if (isMounted) {
@@ -186,12 +100,20 @@ export default function FeaturedServicesSection() {
             <Loader2 className="h-8 w-8 animate-spin text-[#c56117]" />
             <p className="mt-3 text-sm text-stone-500">Loading featured services...</p>
           </div>
+        ) : services.length === 0 ? (
+          <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-3xl border border-stone-200 bg-white px-6 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-[#c56117]">
+              <Sparkles className="h-6 w-6" />
+            </div>
+            <h3 className="font-serif text-lg font-bold text-[#422719]">No Services Available Yet</h3>
+            <p className="max-w-sm text-sm text-stone-500">
+              Our salon services will appear here as soon as they are added. Please check back soon.
+            </p>
+          </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {services.map((service) => {
-              const isDbService =
-                typeof service._id === 'string' && !service._id.startsWith('featured-fallback-');
-              const detailsHref = isDbService ? `/services/${service._id}` : '/services';
+              const detailsHref = `/services/${service._id}`;
 
               return (
                 <article

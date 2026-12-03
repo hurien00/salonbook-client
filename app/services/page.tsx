@@ -2,8 +2,6 @@
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import Navbar from '@/components/navbar';
-import Footer from '@/components/footer';
 import ServiceCard from '@/components/ServiceCard';
 import { Service } from '@/types';
 import { api } from '@/lib/api';
@@ -213,18 +211,14 @@ function BrowseServicesContent() {
 
 export default function BrowseServicesPage() {
   return (
-    <>
-      <Navbar />
-      <Suspense
-        fallback={
-          <div className="flex min-h-[60vh] items-center justify-center bg-[#faf9f8] text-sm text-stone-600">
-            Loading services...
-          </div>
-        }
-      >
-        <BrowseServicesContent />
-      </Suspense>
-      <Footer />
-    </>
+    <Suspense
+      fallback={
+        <div className="flex min-h-[60vh] items-center justify-center bg-[#faf9f8] text-sm text-stone-600">
+          Loading services...
+        </div>
+      }
+    >
+      <BrowseServicesContent />
+    </Suspense>
   );
 }
