@@ -1,3 +1,6 @@
+import { fetchAuthToken } from './auth-client';
+import { clearAuthToken, getAuthToken } from './auth-token';
+
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, '') || 'http://localhost:5000';
 
@@ -26,15 +29,39 @@ async function request<T = unknown>(endpoint: string, options: RequestOptions = 
 
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
 
-  const response = await fetch(url, {
-    ...rest,
-    body,
-    credentials: 'include',
-    headers: {
-      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
-      ...headers,
-    },
+  const buildHeaders = (token: string | null): HeadersInit => ({
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...headers,
   });
+
+  const send = (token: string | null) =>
+    fetch(url, {
+      ...rest,
+      body,
+      credentials: 'include',
+      headers: buildHeaders(token),
+    });
+
+  // Prefer a Better Auth JWT so the API can authenticate requests even when
+  // the session cookie is not sent (for example when the API is on another
+  // domain). Session-cookie auth remains a fallback on the server.
+  let token = getAuthToken();
+  if (!token) {
+    token = await fetchAuthToken();
+  }
+
+  let response = await send(token);
+
+  // Access tokens are short-lived. Refresh once and retry after a 401.
+  if (response.status === 401 && token) {
+    const refreshed = await fetchAuthToken({ force: true });
+    if (refreshed && refreshed !== token) {
+      response = await send(refreshed);
+    } else if (!refreshed) {
+      clearAuthToken();
+    }
+  }
 
   const contentType = response.headers.get('content-type') || '';
   const data = contentType.includes('application/json')

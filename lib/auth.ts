@@ -1,12 +1,36 @@
 import { betterAuth } from "better-auth";
+import { jwt } from "better-auth/plugins";
 import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+
 const client = new MongoClient(process.env.BETTER_AUTH_DB_URI as string)
 const db = client.db('salonbookdb');
 
+/**
+ * The auth server URL. Keep this in sync with the Express server's
+ * BETTER_AUTH_URL / CLIENT_URL so cookies and callbacks resolve correctly.
+ */
+export const authBaseURL =
+  process.env.BETTER_AUTH_URL ||
+  process.env.NEXT_PUBLIC_BETTER_AUTH_URL ||
+  process.env.CLIENT_URL ||
+  'http://localhost:3000';
+
+/**
+ * JWT issuer/audience are deliberately fixed values (not URLs) so the
+ * Next.js auth server and the Express API agree even when they are hosted
+ * on different domains. Override both sides together via env vars.
+ */
+export const jwtIssuer = process.env.JWT_ISSUER || 'salonbook';
+export const jwtAudience = process.env.JWT_AUDIENCE || 'salonbook-api';
+export const jwtExpiration = process.env.JWT_EXPIRATION || '15m';
+
 export const auth = betterAuth({
 
- user: {
+  baseURL: authBaseURL,
+  secret: process.env.BETTER_AUTH_SECRET,
+
+  user: {
        additionalFields: {
           role: {
               type: "string",
@@ -53,6 +77,19 @@ export const auth = betterAuth({
             clientSecret: process.env.GOOGLE_CLIENT_SECRET as string, 
         }, 
     },
+  plugins: [
+    /**
+     * Issues short-lived JWTs (GET /api/auth/token) and exposes the JWKS
+     * used by the Express API to verify `Authorization: Bearer <token>`.
+     */
+    jwt({
+      jwt: {
+        issuer: jwtIssuer,
+        audience: jwtAudience,
+        expirationTime: jwtExpiration,
+      },
+    }),
+  ],
  database: mongodbAdapter(db, {
     client,
   }),

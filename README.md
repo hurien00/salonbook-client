@@ -20,7 +20,25 @@ SalonBook is a role-based salon appointment booking platform where customers can
 - **Image Hosting:** ImgBB[cite: 3]
 - **API Communication:** REST API[cite: 2, 3]
 
+## Authentication (Better Auth JWT)
 
+The Next.js app hosts Better Auth with the `jwt()` plugin. Signed-in browsers can fetch a short-lived JWT from `GET /api/auth/token`; `lib/auth-client.ts` caches it in memory and `lib/api.tsx` sends it to the Express API as `Authorization: Bearer <token>`. The API also accepts the session cookie as a fallback. Tokens are refreshed once automatically after a `401`.
+
+Set these variables in `.env` (the same JWT values must be used by the server):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `BETTER_AUTH_SECRET` | — | Shared Better Auth signing secret |
+| `BETTER_AUTH_URL` | `http://localhost:3000` | Public auth server origin |
+| `NEXT_PUBLIC_BETTER_AUTH_URL` | — | Optional; set when the auth server is on a different origin than the app |
+| `BETTER_AUTH_DB_URI` | — | MongoDB URI for Better Auth (`salonbookdb`) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | Google OAuth credentials |
+| `JWT_ISSUER` | `salonbook` | JWT `iss` claim |
+| `JWT_AUDIENCE` | `salonbook-api` | JWT `aud` claim |
+| `JWT_EXPIRATION` | `15m` | Access-token lifetime |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:5000` | Express API base URL |
+| `NEXT_PUBLIC_IMGBB_API_KEY` | — | ImgBB image uploads |
+| `STRIPE_SECRET_KEY` | — | Stripe Checkout |
 
 ## Installation Instructions
 
