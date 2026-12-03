@@ -1,8 +1,11 @@
 import { fetchAuthToken } from './auth-client';
 import { clearAuthToken, getAuthToken } from './auth-token';
 
+// In production the browser should call the same-origin `/server-api` proxy so
+// Better Auth cookies are not blocked as third-party cookies. An absolute
+// NEXT_PUBLIC_API_URL still works for local development or direct API access.
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, '') || 'http://localhost:5000';
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, '') || '/server-api';
 
 type RequestOptions = RequestInit & {
   params?: Record<string, string | number | boolean | undefined | null>;
@@ -10,17 +13,26 @@ type RequestOptions = RequestInit & {
 
 function buildUrl(endpoint: string, params?: RequestOptions['params']): string {
   const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-  const url = new URL(`${API_BASE_URL}${normalizedEndpoint}`);
+  const path = `${API_BASE_URL}${normalizedEndpoint}`;
 
+  const query = new URLSearchParams();
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null && String(value).trim() !== '') {
-        url.searchParams.set(key, String(value));
+        query.set(key, String(value));
       }
     });
   }
 
-  return url.toString();
+  const queryString = query.toString();
+
+  if (/^https?:\/\//i.test(path)) {
+    const url = new URL(path);
+    if (queryString) url.search = queryString;
+    return url.toString();
+  }
+
+  return queryString ? `${path}?${queryString}` : path;
 }
 
 async function request<T = unknown>(endpoint: string, options: RequestOptions = {}): Promise<T> {
