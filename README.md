@@ -1,70 +1,233 @@
-# SalonBook — Client Side
+# SalonBook - Client
 
-SalonBook is a role-based salon appointment booking platform where customers can browse salon services, filter and search offerings, request appointments, manage bookings, and pay for confirmed appointments via Stripe, while administrators manage services, appointments, registered users, and payment transactions[cite: 1, 2, 3].
+SalonBook is a role-based salon appointment booking platform. Customers browse services, request appointments, pay for confirmed bookings through Stripe, and manage their visits. Administrators manage services, appointments, users, and payment transactions.
 
+- Client repository: <https://github.com/hurien00/salonbook-client>
+- Server repository: <https://github.com/hurien00/salonbook-server>
+- Local app: <http://localhost:3000>
+- Local API: <http://localhost:5000>
 
-## Important Features
+> Deployment note: production URLs are environment-driven. Set `BETTER_AUTH_URL` to the deployed client URL and `API_PROXY_TARGET` to the deployed API URL. Every API call then flows through the same-origin `/server-api` rewrite, so Better Auth cookies work even when the API lives on another domain.
 
-- **Public Salon Discovery:** Responsive Home page (banner, featured active services, service categories, and an additional custom section) and Browse Services page with search by service name, category filtering, and sorting by price[cite: 7, 8, 9, 20].
-- **Authentication & Role Access:** Sign Up, Sign In, and Google OAuth flows using Better Auth, with role-based redirection and route protection for Customers and Admins[cite: 10, 11].
-- **Service Details & Booking:** Dynamic `/services/[id]` page showing service details and an appointment request form (date, predefined time slot, and optional message) for authenticated customers on active services[cite: 9, 16, 17].
-- **Customer Dashboard:** Overview statistics, appointment history with cancel option for pending requests, Stripe Checkout flow for confirmed appointments, payment status/history, and profile management[cite: 12, 13, 17, 18].
-- **Admin Dashboard:** Overview metrics, full service CRUD and active/inactive status toggle with image upload, appointment confirmation/cancellation, user blocking/unblocking, transaction monitoring, and profile management[cite: 13, 14, 15, 16, 18].
-- **UX & Feedback:** Responsive layout across desktop, tablet, and mobile, loading states, error handling, and toast notifications[cite: 18, 19].
+## Tech Stack
 
-## Technology Stack
+- **Framework:** Next.js 16 (App Router) with React 19
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS 4
+- **Auth:** Better Auth (email/password, Google OAuth, JWT plugin)
+- **Database:** MongoDB (via Better Auth's Mongo adapter)
+- **Payments:** Stripe Checkout (session created by the Express API)
+- **Images:** ImgBB direct uploads
+- **UI:** lucide-react icons, sonner toasts
 
-- **Framework & Language:** Next.js, TypeScript / JavaScript[cite: 2, 3]
-- **Authentication:** Better Auth (including Google OAuth)[cite: 3, 10, 11]
-- **Payments:** Stripe Checkout[cite: 2, 17]
-- **Image Hosting:** ImgBB[cite: 3]
-- **API Communication:** REST API[cite: 2, 3]
+## Features
 
-## Authentication (Better Auth JWT)
+### Public experience
 
-The Next.js app hosts Better Auth with the `jwt()` plugin. Signed-in browsers can fetch a short-lived JWT from `GET /api/auth/token`; `lib/auth-client.ts` caches it in memory and `lib/api.tsx` sends it to the Express API as `Authorization: Bearer <token>`. The API also accepts the session cookie as a fallback. Tokens are refreshed once automatically after a `401`.
+- Home page with a hero banner, featured active services, database-driven service categories, and salon highlights.
+- Browse services with search by name, category filtering, and price sorting.
+- Service detail page with full information and an appointment request form.
+- Custom 404 (`not-found.tsx`) and global error (`error.tsx`) boundaries.
 
-Set these variables in `.env` (the same JWT values must be used by the server):
+### Authentication and roles
 
-| Variable | Default | Purpose |
+- Email/password sign up and sign in, plus Google OAuth.
+- Public signup is always a customer; admin accounts are provisioned by the server seed script.
+- After sign-in, admins are redirected to `/dashboard/admin` and customers to `/dashboard/customer`. An explicit internal `redirect` query parameter still wins.
+- `/dashboard` resolves the current role and forwards to the correct console.
+- Dashboard layout blocks signed-out users, blocked accounts, and customers who try to open admin pages.
+
+### Customer dashboard
+
+- Overview statistics, appointment history, and cancellation of pending requests.
+- Stripe Checkout for confirmed, unpaid appointments.
+- Profile editing with name, phone, and ImgBB image upload.
+- Payment success and cancel result pages.
+
+### Admin console
+
+- Statistics dashboard.
+- Service management with creation, editing, deletion, active/inactive status, and ImgBB image uploads.
+- Appointment confirmation and cancellation.
+- User listing with block/unblock.
+- Transactions table showing customer, service, appointment date, amount, **currency**, Stripe session id, status, and date.
+
+## Authentication Flow
+
+1. Better Auth runs inside this Next.js app at `/api/auth`.
+2. The JWT plugin returns a short-lived JWT (`set-auth-jwt`) with session responses and exposes `GET /api/auth/token`.
+3. `lib/auth-token.ts` caches the JWT in memory only (never `localStorage`).
+4. `lib/api.tsx` sends `Authorization: Bearer <jwt>` on every API request and retries once after refreshing on `401`.
+5. The Express API verifies the JWT with the shared issuer, audience, and secret, then re-reads the user from MongoDB so role changes and blocks apply immediately.
+
+The session cookie remains a same-origin fallback. In production, the `/server-api` rewrite keeps browser requests on the client origin, so cookies are not treated as third-party cookies.
+
+## Environment Variables
+
+Copy `.env.example` to `.env.local` (or `.env`) and fill in the values.
+
+| Variable | Required | Description |
 | --- | --- | --- |
-| `BETTER_AUTH_SECRET` | — | Shared Better Auth signing secret |
-| `BETTER_AUTH_URL` | `http://localhost:3000` | Public auth server origin |
-| `NEXT_PUBLIC_BETTER_AUTH_URL` | — | Optional; set when the auth server is on a different origin than the app |
-| `BETTER_AUTH_DB_URI` | — | MongoDB URI for Better Auth (`salonbookdb`) |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | Google OAuth credentials |
-| `JWT_ISSUER` | `salonbook` | JWT `iss` claim |
-| `JWT_AUDIENCE` | `salonbook-api` | JWT `aud` claim |
-| `JWT_EXPIRATION` | `15m` | Access-token lifetime |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:5000` | Express API base URL |
-| `NEXT_PUBLIC_IMGBB_API_KEY` | — | ImgBB image uploads |
-| `STRIPE_SECRET_KEY` | — | Stripe Checkout |
+| `BETTER_AUTH_URL` | Yes | Public origin of this app. |
+| `NEXT_PUBLIC_BETTER_AUTH_URL` | No | Public auth origin if auth is hosted separately. |
+| `BETTER_AUTH_DB_URI` | Yes | MongoDB connection string shared with the API. |
+| `BETTER_AUTH_SECRET` | Yes | Shared secret. Must match the server. |
+| `JWT_ISSUER` | No | JWT `iss` claim. Default `salonbook`. |
+| `JWT_AUDIENCE` | No | JWT `aud` claim. Default `salonbook-api`. |
+| `JWT_EXPIRATION` | No | Access-token lifetime. Default `15m`. |
+| `NEXT_PUBLIC_API_URL` | No | Absolute API URL. Leave empty to use the `/server-api` proxy. |
+| `API_PROXY_TARGET` | No | API origin used by the Next.js rewrite. Default `http://localhost:5000`. |
+| `NEXT_PUBLIC_IMGBB_API_KEY` | Yes | ImgBB key for client-side image uploads. |
+| `GOOGLE_CLIENT_ID` | Yes | Google OAuth client id. |
+| `GOOGLE_CLIENT_SECRET` | Yes | Google OAuth client secret. |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Yes | Stripe publishable key. |
+| `STRIPE_SECRET_KEY` | No | Present for compatibility; Checkout sessions are created by the API. |
 
-## Installation Instructions
+The JWT variables and `BETTER_AUTH_SECRET` must be identical on the client and server.
 
-1. Clone the client repository:
+## Local Setup
+
+1. Clone the repository and install dependencies:
+
    ```bash
-   git clone YOUR_CLIENT_REPO_URL
-   cd <client-project-folder>
+   git clone https://github.com/hurien00/salonbook-client.git
+   cd salonbook-client
+   npm install
+   ```
 
-# Next.js template
+2. Create the environment file:
 
-This is a Next.js template with shadcn/ui.
+   ```bash
+   cp .env.example .env.local
+   ```
 
-## Adding components
+   Set `BETTER_AUTH_DB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_IMGBB_API_KEY`, and the Google OAuth values. Use the same database and auth secret as the server.
 
-To add components to your app, run the following command:
+3. Start the API first (from the server repository):
 
-```bash
-npx shadcn@latest add button
+   ```bash
+   npm run dev
+   ```
+
+4. Seed the admin account if you have not already:
+
+   ```bash
+   # in salonbook-server
+   npm run seed:admin
+   ```
+
+5. Start the client:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open <http://localhost:3000>.
+
+## Evaluation Admin Credentials
+
+| Field | Value |
+| --- | --- |
+| Email | `admin@salonbook.com` |
+| Password | `Admin@12345` |
+| Role | `admin` |
+
+Sign in at `/signin`. The app redirects admins to `/dashboard/admin`. If the account is missing, run `npm run seed:admin` in the server repository.
+
+## Main Routes
+
+| Route | Access | Purpose |
+| --- | --- | --- |
+| `/` | Public | Home, featured services, dynamic categories. |
+| `/services` | Public | Browse, search, filter, and sort services. |
+| `/services/[id]` | Public | Service detail and appointment request form. |
+| `/signin`, `/signup` | Public | Authentication. |
+| `/dashboard` | Signed in | Role-based redirect to the correct console. |
+| `/dashboard/customer` | Customer | Customer overview. |
+| `/dashboard/customer/appointments` | Customer | Appointment history and cancellation. |
+| `/dashboard/customer/profile` | Customer | Profile editing and image upload. |
+| `/dashboard/admin` | Admin | Admin statistics. |
+| `/dashboard/admin/services` | Admin | Service CRUD. |
+| `/dashboard/admin/appointments` | Admin | Confirm and cancel appointments. |
+| `/dashboard/admin/users` | Admin | User list and block/unblock. |
+| `/dashboard/admin/transactions` | Admin | Payment transactions including currency. |
+| `/dashboard/admin/profile` | Admin | Admin profile editing. |
+| `/payment/success`, `/payment/cancel` | Signed in | Checkout result pages. |
+| `/unauthorized`, `/unauthenticated` | Public | Access-denied screens. |
+
+## Project Structure
+
+```
+.
+|-- app/
+|   |-- (auth)/                # Sign in and sign up
+|   |-- api/auth/[...all]/     # Better Auth handler
+|   |-- dashboard/
+|   |   |-- admin/             # Admin console
+|   |   |-- customer/          # Customer console
+|   |   |-- layout.tsx         # Session and role guard
+|   |   `-- page.tsx           # Role-based redirect
+|   |-- services/              # Public service pages
+|   |-- payment/               # Checkout result pages
+|   |-- error.tsx
+|   |-- not-found.tsx
+|   `-- layout.tsx
+|-- components/                # Shared UI sections
+|-- context/                   # Auth provider
+|-- lib/
+|   |-- api.tsx                # API client + ImgBB upload
+|   |-- auth.ts                # Better Auth server config
+|   |-- auth-client.ts         # Better Auth browser client
+|   |-- auth-token.ts          # In-memory JWT cache
+|   `-- utils.ts
+|-- types/                     # Shared domain types
+|-- next.config.ts             # /server-api rewrite
+`-- .env.example
 ```
 
-This will place the ui components in the `components` directory.
+## Deployment
 
-## Using components
+### Client (Vercel or similar)
 
-To use the components in your app, import them as follows:
+Set these environment variables in the hosting dashboard:
 
-```tsx
-import { Button } from "@/components/ui/button";
 ```
+BETTER_AUTH_URL=https://<client-host>
+BETTER_AUTH_DB_URI=mongodb+srv://...
+BETTER_AUTH_SECRET=<same-as-server>
+JWT_ISSUER=salonbook
+JWT_AUDIENCE=salonbook-api
+JWT_EXPIRATION=15m
+NEXT_PUBLIC_IMGBB_API_KEY=<imgbb-key>
+GOOGLE_CLIENT_ID=<google-client-id>
+GOOGLE_CLIENT_SECRET=<google-client-secret>
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=<stripe-publishable-key>
+API_PROXY_TARGET=https://<api-host>
+```
+
+Do not set `NEXT_PUBLIC_API_URL` unless you want direct cross-origin API calls; leaving it empty uses the same-origin proxy.
+
+### API (Render, Railway, Fly.io, etc.)
+
+Deploy the `salonbook-server` repository with the same `BETTER_AUTH_DB_URI`, `BETTER_AUTH_SECRET`, and JWT settings, and set `CLIENT_URL=https://<client-host>`.
+
+### Why the proxy matters
+
+`next.config.ts` rewrites `/server-api/:path*` to `API_PROXY_TARGET`. The browser only ever talks to the client origin, so Better Auth's session cookie is first-party and survives modern third-party cookie restrictions. API authentication still uses the JWT Bearer token, which works independently of cookies.
+
+### Stripe and Google callbacks
+
+- Add `https://<client-host>/api/auth/callback/google` to the Google OAuth redirect URIs.
+- Register `https://<api-host>/webhooks/stripe` (or `/api/webhooks/stripe`) in Stripe and set `STRIPE_WEBHOOK_SECRET` on the server.
+- Checkout success and cancel URLs are created by the API and point back to `/payment/success` and `/payment/cancel`.
+
+## Scripts
+
+| Script | Description |
+| --- | --- |
+| `npm run dev` | Start the Next.js dev server. |
+| `npm run build` | Production build. |
+| `npm start` | Serve the production build. |
+| `npm run lint` | Run ESLint. |
+| `npm run typecheck` | Run `tsc --noEmit`. |
+| `npm run format` | Format with Prettier. |
