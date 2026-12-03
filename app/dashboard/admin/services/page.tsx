@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSession } from '@/lib/auth-client';
-import { api } from '@/lib/api';
+import { api, uploadImageFile } from '@/lib/api';
 import { Service } from '@/types';
 import { formatPrice } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -204,20 +204,42 @@ export default function AdminServicesPage() {
 
     setSubmitting(true);
     try {
-      const formData = new FormData();
-      formData.append('serviceName', form.serviceName.trim());
-      formData.append('category', form.category.trim());
-      formData.append('description', form.description.trim());
-      formData.append('price', String(numericPrice));
-      formData.append('duration', String(numericDuration));
-      formData.append('status', form.status);
+      let imageUrl: string | undefined;
 
       if (form.imageFile) {
-        formData.append('image', form.imageFile);
+        try {
+          imageUrl = await uploadImageFile(form.imageFile);
+        } catch (uploadErr: unknown) {
+          const msg =
+            uploadErr instanceof Error ? uploadErr.message : 'Failed to upload image';
+          toast.error(`Image upload failed: ${msg}`);
+          return;
+        }
+      }
+
+      const payload: {
+        serviceName: string;
+        category: string;
+        description: string;
+        price: number;
+        duration: number;
+        status: string;
+        image?: string;
+      } = {
+        serviceName: form.serviceName.trim(),
+        category: form.category.trim(),
+        description: form.description.trim(),
+        price: numericPrice,
+        duration: numericDuration,
+        status: form.status,
+      };
+
+      if (imageUrl) {
+        payload.image = imageUrl;
       }
 
       if (editingId) {
-        const res = (await api.patch(`/services/${editingId}`, formData)) as
+        const res = (await api.patch(`/services/${editingId}`, payload)) as
           | { success?: boolean; data?: Service }
           | Service;
         const updated =
@@ -230,7 +252,7 @@ export default function AdminServicesPage() {
           prev.map((item) => (item._id === editingId ? { ...item, ...updated } : item)),
         );
       } else {
-        const res = (await api.post('/services', formData)) as
+        const res = (await api.post('/services', payload)) as
           | { success?: boolean; data?: Service }
           | Service;
         const created =
@@ -389,7 +411,7 @@ export default function AdminServicesPage() {
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-stone-700">
-              Service Image (Upload File) {!editingId && <span className="text-rose-500">*</span>}
+              Service Image (Upload to ImgBB) {!editingId && <span className="text-rose-500">*</span>}
             </label>
             <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-stone-300 bg-[#faf9f8] px-4 py-2.5 text-sm text-stone-600 transition-colors hover:border-[#c56117]">
               <span className="truncate">
