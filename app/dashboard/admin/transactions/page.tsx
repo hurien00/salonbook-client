@@ -9,7 +9,6 @@ import {
   CreditCard,
   CheckCircle2,
   XCircle,
-  ExternalLink,
   Loader2,
   ShieldCheck,
   Search,
@@ -29,8 +28,8 @@ export default function AdminTransactionsPage() {
       if (res.success && Array.isArray(res.data)) {
         setTransactions(res.data);
       }
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to load transactions');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to load transactions');
     } finally {
       setLoading(false);
     }
@@ -105,6 +104,7 @@ export default function AdminTransactionsPage() {
                   <th className="py-3 px-4">Related Service</th>
                   <th className="py-3 px-4">Appointment Date</th>
                   <th className="py-3 px-4">Amount</th>
+                  <th className="py-3 px-4">Currency</th>
                   <th className="py-3 px-4">Stripe Session ID</th>
                   <th className="py-3 px-4">Payment Status</th>
                   <th className="py-3 px-4 text-right">Transaction Date</th>
@@ -141,9 +141,14 @@ export default function AdminTransactionsPage() {
                         {appDate}
                       </td>
 
-                      {/* Amount & Currency */}
+                      {/* Amount */}
                       <td className="py-3.5 px-4 font-serif font-bold text-stone-900">
                         {formatPrice(tx.amount)}
+                      </td>
+
+                      {/* Currency */}
+                      <td className="py-3.5 px-4 text-xs font-semibold uppercase text-stone-700">
+                        {tx.currency ? tx.currency.toUpperCase() : 'BDT'}
                       </td>
 
                       {/* Stripe Checkout Session ID */}
