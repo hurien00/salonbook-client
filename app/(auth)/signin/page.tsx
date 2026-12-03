@@ -48,15 +48,30 @@ function SignInForm() {
         callbackURL: redirectTo,
       });
 
-      console.log('sign in response', signInResponse, error);
-
       if (error) {
         setServerError(error.message || 'Invalid email or password. Please try again.');
         setIsLoading(false);
         return;
       }
+
+      // Resolve the role so admins land in the admin console and customers
+      // land in their own dashboard. An explicit internal redirect always wins.
+      let role = (signInResponse?.user as { role?: string } | undefined)?.role;
+
+      if (!role) {
+        try {
+          const session = await authClient.getSession();
+          role = (session?.data?.user as { role?: string } | undefined)?.role;
+        } catch {
+          // Fall back to the customer dashboard if the session lookup fails.
+        }
+      }
+
+      const destination =
+        redirectTo !== '/' ? redirectTo : role === 'admin' ? '/dashboard/admin' : '/dashboard/customer';
+
       router.refresh();
-      router.push(redirectTo);
+      router.push(destination);
     } catch (err) {
       console.error('Unexpected sign-in error:', err);
       setServerError('Failed to connect to the server. Please try again.');
