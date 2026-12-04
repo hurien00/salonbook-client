@@ -4,6 +4,7 @@ SalonBook is a role-based salon appointment booking platform. Customers browse s
 
 - Client repository: <https://github.com/hurien00/salonbook-client>
 - Server repository: <https://github.com/hurien00/salonbook-server>
+- Live site: _not deployed yet — see [Deployment](#deployment)_
 - Local app: <http://localhost:3000>
 - Local API: <http://localhost:5000>
 
@@ -189,39 +190,53 @@ Sign in at `/signin`. The app redirects admins to `/dashboard/admin`. If the acc
 
 ## Deployment
 
-### Client (Vercel or similar)
+The client is ready for Vercel: it is a standard Next.js 16 App Router app with no build-time secrets beyond the environment variables below. The API can be hosted separately (Render/Railway); the `/server-api` rewrite keeps browser requests same-origin.
 
-Set these environment variables in the hosting dashboard:
+### 1. Deploy the API first
 
-```
-BETTER_AUTH_URL=https://<client-host>
-BETTER_AUTH_DB_URI=mongodb+srv://...
-BETTER_AUTH_SECRET=<same-as-server>
-JWT_ISSUER=salonbook
-JWT_AUDIENCE=salonbook-api
-JWT_EXPIRATION=15m
-NEXT_PUBLIC_IMGBB_API_KEY=<imgbb-key>
-GOOGLE_CLIENT_ID=<google-client-id>
-GOOGLE_CLIENT_SECRET=<google-client-secret>
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=<stripe-publishable-key>
-API_PROXY_TARGET=https://<api-host>
-```
+Follow the deployment notes in the [server README](https://github.com/hurien00/salonbook-server#deployment-notes) and note the API origin, for example `https://salonbook-api.onrender.com`.
+
+### 2. Import the client into Vercel
+
+1. Push this repository to GitHub, then in Vercel choose **Add New > Project** and import the repo. Vercel auto-detects Next.js (`npm run build`).
+2. Add the environment variables below for the **Production** environment (and Preview if you use it).
+3. Deploy, then open the generated URL.
+
+| Variable | Value |
+| --- | --- |
+| `BETTER_AUTH_URL` | Deployed client origin, e.g. `https://salonbook.vercel.app` |
+| `BETTER_AUTH_DB_URI` | Atlas connection string, identical to the API |
+| `BETTER_AUTH_SECRET` | Same long random secret as the API |
+| `JWT_ISSUER` | `salonbook` |
+| `JWT_AUDIENCE` | `salonbook-api` |
+| `JWT_EXPIRATION` | `15m` |
+| `NEXT_PUBLIC_IMGBB_API_KEY` | ImgBB API key |
+| `GOOGLE_CLIENT_ID` | Google OAuth client id |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key |
+| `API_PROXY_TARGET` | Deployed API origin, e.g. `https://salonbook-api.onrender.com` |
 
 Do not set `NEXT_PUBLIC_API_URL` unless you want direct cross-origin API calls; leaving it empty uses the same-origin proxy.
 
-### API (Render, Railway, Fly.io, etc.)
+> `API_PROXY_TARGET` is read by `next.config.ts` at build time, so set it before the first deployment (or redeploy after changing it).
 
-Deploy the `salonbook-server` repository with the same `BETTER_AUTH_DB_URI`, `BETTER_AUTH_SECRET`, and JWT settings, and set `CLIENT_URL=https://<client-host>`.
+### 3. Finish the third-party callbacks
+
+- Add `https://<client-host>/api/auth/callback/google` to the Google OAuth authorized redirect URIs. Also set the OAuth consent screen to production if needed.
+- Register `https://<api-host>/webhooks/stripe` (or `/api/webhooks/stripe`) in Stripe for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired`, then set `STRIPE_WEBHOOK_SECRET` on the server.
+- Checkout success and cancel URLs are created by the API and point back to `/payment/success` and `/payment/cancel`.
+- Seed the evaluation admin account once the API has the production database: `npm run seed:admin` in the server repository (see the server README).
+
+### 4. Post-deploy checklist
+
+1. `/api/health` on the API host returns `{"status":"ok"}`.
+2. Sign up as a customer, reload the dashboard, and confirm the session persists.
+3. Sign in as the admin and load `/dashboard/admin`.
+4. Create a service with an ImgBB image, book it as a customer, confirm it as the admin, and pay with a Stripe test card (`4242 4242 4242 4242`). The payment status must change only after Stripe delivers the webhook.
 
 ### Why the proxy matters
 
 `next.config.ts` rewrites `/server-api/:path*` to `API_PROXY_TARGET`. The browser only ever talks to the client origin, so Better Auth's session cookie is first-party and survives modern third-party cookie restrictions. API authentication still uses the JWT Bearer token, which works independently of cookies.
-
-### Stripe and Google callbacks
-
-- Add `https://<client-host>/api/auth/callback/google` to the Google OAuth redirect URIs.
-- Register `https://<api-host>/webhooks/stripe` (or `/api/webhooks/stripe`) in Stripe and set `STRIPE_WEBHOOK_SECRET` on the server.
-- Checkout success and cancel URLs are created by the API and point back to `/payment/success` and `/payment/cancel`.
 
 ## Scripts
 
