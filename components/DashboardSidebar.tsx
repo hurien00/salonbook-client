@@ -46,6 +46,12 @@ const menuItemsByRole: Record<Role, MenuItem[]> = {
       href: '/dashboard/customer/appointments',
       icon: Calendar,
     },
+    {
+      id: 'payments',
+      label: 'Payment History',
+      href: '/dashboard/customer/transactions',
+      icon: CreditCard,
+    },
     { id: 'profile', label: 'My Profile', href: '/dashboard/customer/profile', icon: UserIcon },
   ],
   admin: [
