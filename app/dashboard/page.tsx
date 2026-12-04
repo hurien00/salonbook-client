@@ -13,7 +13,7 @@ export default function DashboardIndexPage() {
     if (isPending) return;
 
     if (!session?.user) {
-      router.replace('/unauthenticated?redirect=%2Fdashboard');
+      router.replace('/signin?redirect=%2Fdashboard');
       return;
     }
 
