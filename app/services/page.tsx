@@ -5,7 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import ServiceCard from '@/components/ServiceCard';
 import { Service } from '@/types';
 import { api } from '@/lib/api';
-import { Search, Filter, ArrowUpDown, Scissors, RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
+import { Search, Filter, ArrowUpDown, Scissors, RefreshCw, AlertCircle } from 'lucide-react';
 
 const CATEGORIES = [
   'All',
@@ -24,19 +25,23 @@ function BrowseServicesContent() {
 
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(initialCategory);
   const [sort, setSort] = useState('newest');
 
-  useEffect(() => {
-    const paramCat = searchParams.get('category');
-    if (paramCat) {
-      setCategory(paramCat);
-    }
-  }, [searchParams]);
+  // React's recommended way to adjust state when a prop (URL param) changes:
+  // do it during render instead of in an effect.
+  const paramCategory = searchParams.get('category');
+  const [prevParamCategory, setPrevParamCategory] = useState(paramCategory);
+  if (paramCategory !== prevParamCategory) {
+    setPrevParamCategory(paramCategory);
+    if (paramCategory) setCategory(paramCategory);
+  }
 
   const fetchServices = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const queryParams = new URLSearchParams();
       if (search.trim()) queryParams.append('search', search.trim());
@@ -52,7 +57,9 @@ function BrowseServicesContent() {
       setServices(Array.isArray(list) ? list : []);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to load services';
-      console.error('Failed to load services:', message);
+      setError(message);
+      setServices([]);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -178,6 +185,22 @@ function BrowseServicesContent() {
                 className="h-80 animate-pulse rounded-2xl border border-stone-200 bg-white"
               />
             ))}
+          </div>
+        ) : error ? (
+          <div className="space-y-4 rounded-2xl border border-rose-200 bg-white p-8 py-20 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+              <AlertCircle className="h-6 w-6" />
+            </div>
+            <h3 className="text-lg font-bold text-[#422719]">Could Not Load Services</h3>
+            <p className="mx-auto max-w-sm text-sm text-stone-500">{error}</p>
+            <button
+              type="button"
+              onClick={() => void fetchServices()}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#422719] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#331d12]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Try Again</span>
+            </button>
           </div>
         ) : services.length > 0 ? (
           <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">

@@ -29,15 +29,17 @@ export default function AdminProfilePage() {
   const [imageOption, setImageOption] = useState<'url' | 'file'>('file');
   const [loading, setLoading] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [syncedUserId, setSyncedUserId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (user) {
-      setName(user.name || '');
-      setPhone(user.phone || '');
-      setImageUrl(user.image || '');
-      setPreviewUrl(user.image || '');
-    }
-  }, [user]);
+  // Populate the form once the signed-in user is known. Doing this during
+  // render avoids a cascading render from a state-setting effect.
+  if (user && user.id !== syncedUserId) {
+    setSyncedUserId(user.id);
+    setName(user.name || '');
+    setPhone(user.phone || '');
+    setImageUrl(user.image || '');
+    setPreviewUrl(user.image || '');
+  }
 
   useEffect(() => {
     return () => {

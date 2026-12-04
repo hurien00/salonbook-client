@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useSession, signOut } from '@/lib/auth-client';
+import { signOut } from '@/lib/auth-client';
+import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
 import {
   Scissors,
@@ -47,20 +48,26 @@ function NavLink({
 }
 
 export default function Navbar() {
-  const { data: session } = useSession();
-  const user = session?.user as
-    | (typeof session extends { user: infer U } ? U & { role?: string } : { name: string; email: string; image?: string | null; role?: string })
-    | undefined;
+  const { user } = useAuth();
 
   const pathname = usePathname();
   const router = useRouter();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
 
-  const dashboardUrl = user?.role === 'admin' ? '/dashboard/admin' : '/dashboard/customer';
+  // Close menus when the route changes. Adjusting state during render is the
+  // React-recommended alternative to a state-setting effect here.
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    setDropdownOpen(false);
+    setMobileMenuOpen(false);
+  }
 
   const isActive = (path: string) => pathname === path;
+
+  const dashboardUrl = user?.role === 'admin' ? '/dashboard/admin' : '/dashboard/customer';
 
   const handleLogout = async () => {
     await signOut();
@@ -74,11 +81,6 @@ export default function Navbar() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-
-  useEffect(() => {
-    setDropdownOpen(false);
-    setMobileMenuOpen(false);
-  }, [pathname]);
 
   return (
     <header

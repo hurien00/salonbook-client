@@ -50,7 +50,9 @@ function SignInForm() {
       });
 
       if (error) {
-        setServerError(error.message || 'Invalid email or password. Please try again.');
+        const message = error.message || 'Invalid email or password. Please try again.';
+        setServerError(message);
+        toast.error(message);
         setIsLoading(false);
         return;
       }
@@ -77,16 +79,30 @@ function SignInForm() {
     } catch (err) {
       console.error('Unexpected sign-in error:', err);
       setServerError('Failed to connect to the server. Please try again.');
+      toast.error('Failed to connect to the server. Please try again.');
       setIsLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
     setServerError(null);
-    await authClient.signIn.social({
-      provider: 'google',
-      callbackURL: redirectTo,
-    });
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: 'google',
+        // /dashboard resolves the user's role and sends admins/customers to
+        // the correct console after the OAuth callback.
+        callbackURL: redirectTo !== '/' ? redirectTo : '/dashboard',
+      });
+
+      if (error) {
+        const message = error.message || 'Google sign-in is unavailable right now.';
+        setServerError(message);
+        toast.error(message);
+      }
+    } catch {
+      setServerError('Google sign-in is unavailable right now.');
+      toast.error('Google sign-in is unavailable right now.');
+    }
   };
 
   return (

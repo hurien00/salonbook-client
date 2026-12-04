@@ -24,6 +24,7 @@ type SessionUser = {
   name: string;
   email: string;
   role?: string;
+  isBlocked?: boolean;
 };
 
 const PREDEFINED_TIME_SLOTS = [
@@ -56,9 +57,20 @@ export default function ServiceDetailsPage() {
   const todayStr = new Date().toISOString().split('T')[0];
 
   useEffect(() => {
-    if (!authLoading && !user && id) {
-      toast.info('Please sign in to view full service details and book an appointment.');
-      router.replace(`/signin?redirect=${encodeURIComponent(`/services/${id}`)}`);
+    if (authLoading) return;
+
+    if (!user) {
+      if (id) {
+        toast.info('Please sign in to view full service details and book an appointment.');
+        router.replace(`/signin?redirect=${encodeURIComponent(`/services/${id}`)}`);
+      }
+      return;
+    }
+
+    // Blocked accounts must not trigger protected API calls or see details.
+    // The blocked screen renders before the loading check, so no state change
+    // is needed here.
+    if (user.isBlocked) {
       return;
     }
 
@@ -158,6 +170,30 @@ export default function ServiceDetailsPage() {
     }
   };
 
+  const isBlockedError = Boolean(user?.isBlocked) || /blocked/i.test(error || '');
+
+  if (user?.isBlocked) {
+    return (
+      <main className="mx-auto max-w-3xl space-y-6 px-4 py-24 text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+          <AlertCircle className="h-8 w-8" />
+        </div>
+        <h1 className="font-serif text-3xl font-bold text-[#422719]">Account Blocked</h1>
+        <p className="text-sm text-stone-600">
+          Your account has been blocked by the salon administrator, so service details and booking
+          are unavailable. Please contact support if you believe this is a mistake.
+        </p>
+        <Link
+          href="/"
+          className="inline-flex items-center space-x-2 rounded-full bg-[#422719] px-6 py-3 font-medium text-white transition-colors hover:bg-[#331d12]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to Home</span>
+        </Link>
+      </main>
+    );
+  }
+
   if (authLoading || loading) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center space-y-4">
@@ -173,9 +209,13 @@ export default function ServiceDetailsPage() {
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 text-rose-600">
           <AlertCircle className="h-8 w-8" />
         </div>
-        <h1 className="font-serif text-3xl font-bold text-[#422719]">Service Not Found</h1>
+        <h1 className="font-serif text-3xl font-bold text-[#422719]">
+          {isBlockedError ? 'Access Denied' : 'Service Not Found'}
+        </h1>
         <p className="text-sm text-stone-600">
-          {error || 'The requested salon service does not exist or has been removed.'}
+          {isBlockedError
+            ? 'Your account is blocked, so this service is unavailable. Please contact the salon administrator.'
+            : error || 'The requested salon service does not exist or has been removed.'}
         </p>
         <Link
           href="/services"

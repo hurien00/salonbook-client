@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { User, Appointment, Service } from '@/types';
 import { formatDate } from '@/lib/utils';
 import { toast } from 'sonner';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import {
   Users,
   Search,
@@ -70,6 +71,7 @@ export default function AdminManageUsersPage() {
   } | null>(null);
   const [blockingId, setBlockingId] = useState<string | null>(null);
   const [loadingDetailsId, setLoadingDetailsId] = useState<string | null>(null);
+  const [blockTarget, setBlockTarget] = useState<ExtendedUser | null>(null);
 
   const fetchUsers = useCallback(
     async (overrideSearch?: string, overrideStatus?: string) => {
@@ -124,7 +126,11 @@ export default function AdminManageUsersPage() {
   );
 
   useEffect(() => {
-    void fetchUsers();
+    const run = async () => {
+      await Promise.resolve();
+      await fetchUsers();
+    };
+    void run();
   }, [statusFilter, fetchUsers]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -135,7 +141,6 @@ export default function AdminManageUsersPage() {
   const handleToggleBlock = async (id: string, currentlyBlocked: boolean) => {
     if (!id) return;
     const actionText = currentlyBlocked ? 'unblock' : 'block';
-    if (!confirm(`Are you sure you want to ${actionText} this user?`)) return;
 
     setBlockingId(id);
     try {
@@ -162,6 +167,7 @@ export default function AdminManageUsersPage() {
       toast.error(msg);
     } finally {
       setBlockingId(null);
+      setBlockTarget(null);
     }
   };
 
@@ -343,7 +349,7 @@ export default function AdminManageUsersPage() {
 
                         <button
                           type="button"
-                          onClick={() => void handleToggleBlock(uid, Boolean(u.isBlocked))}
+                          onClick={() => setBlockTarget(u)}
                           disabled={blockingId === uid}
                           className={`inline-flex items-center space-x-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all disabled:opacity-50 ${
                             u.isBlocked
@@ -470,6 +476,26 @@ export default function AdminManageUsersPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(blockTarget)}
+        title={`${blockTarget?.isBlocked ? 'Unblock' : 'Block'} customer?`}
+        description={
+          blockTarget?.isBlocked
+            ? `${blockTarget?.name || 'This customer'} will regain access to their dashboard and booking features.`
+            : `${blockTarget?.name || 'This customer'} will be signed out and prevented from signing in or using protected features until unblocked.`
+        }
+        confirmLabel={blockTarget?.isBlocked ? 'Unblock Customer' : 'Block Customer'}
+        destructive={!blockTarget?.isBlocked}
+        loading={Boolean(blockTarget && blockingId === getUserId(blockTarget))}
+        onConfirm={() =>
+          blockTarget &&
+          void handleToggleBlock(getUserId(blockTarget), Boolean(blockTarget.isBlocked))
+        }
+        onCancel={() => {
+          if (!blockingId) setBlockTarget(null);
+        }}
+      />
     </div>
   );
 }

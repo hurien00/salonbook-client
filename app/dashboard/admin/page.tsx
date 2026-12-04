@@ -6,6 +6,7 @@ import { useSession } from '@/lib/auth-client';
 import { api } from '@/lib/api';
 import { AdminStats } from '@/types';
 import { formatPrice } from '@/lib/utils';
+import { toast } from 'sonner';
 import {
   Users,
   Sparkles,
@@ -15,6 +16,8 @@ import {
   CreditCard,
   ShieldCheck,
   ArrowUpRight,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 
 type SessionUser = {
@@ -45,11 +48,15 @@ export default function AdminDashboardOverview() {
 
   const [stats, setStats] = useState<AdminStats>(INITIAL_STATS);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
 
     const fetchStats = async () => {
+      setLoading(true);
+      setError(null);
       try {
         const res = (await api.get('/appointments/stats/admin')) as
           | StatsApiResponse
@@ -72,8 +79,11 @@ export default function AdminDashboardOverview() {
           });
         }
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : 'Unknown error';
-        console.error('Failed to load admin stats:', message);
+        const message = err instanceof Error ? err.message : 'Failed to load admin statistics';
+        if (isMounted) {
+          setError(message);
+          toast.error(message);
+        }
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -86,7 +96,7 @@ export default function AdminDashboardOverview() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   const adminDisplayName = sessionLoading ? 'Loading...' : user?.name || 'Admin';
 
@@ -108,6 +118,23 @@ export default function AdminDashboardOverview() {
           </p>
         </div>
       </div>
+
+      {error && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <p>{error}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 transition-colors hover:bg-rose-100"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Retry</span>
+          </button>
+        </div>
+      )}
 
       {/* 6 Key Statistics Cards */}
       <div>

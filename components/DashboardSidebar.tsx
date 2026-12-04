@@ -3,7 +3,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useSession, signOut } from '@/lib/auth-client';
+import { signOut } from '@/lib/auth-client';
+import { useAuth } from '@/context/AuthContext';
 import {
   LayoutDashboard,
   Calendar,
@@ -14,6 +15,7 @@ import {
   LogOut,
   Scissors,
   Home,
+  Plus,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -24,14 +26,6 @@ type MenuItem = {
   label: string;
   href: string;
   icon: LucideIcon;
-};
-
-type SessionUser = {
-  id: string;
-  name: string;
-  email: string;
-  image?: string | null;
-  role?: string;
 };
 
 const AVATAR_FALLBACK =
@@ -63,6 +57,12 @@ const menuItemsByRole: Record<Role, MenuItem[]> = {
       icon: Sparkles,
     },
     {
+      id: 'add-service',
+      label: 'Add Service',
+      href: '/dashboard/admin/services?action=new',
+      icon: Plus,
+    },
+    {
       id: 'appointments',
       label: 'Manage Appointments',
       href: '/dashboard/admin/appointments',
@@ -82,14 +82,15 @@ const menuItemsByRole: Record<Role, MenuItem[]> = {
 export function DashboardSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { data: session, isPending } = useSession();
+  const { user, isLoading } = useAuth();
 
-  const user = session?.user as SessionUser | undefined;
   const role: Role = user?.role === 'admin' ? 'admin' : 'customer';
   const isAdmin = role === 'admin';
   const links = menuItemsByRole[role];
 
-  const isActive = (href: string) => pathname === href;
+  // The "Add Service" shortcut shares the Manage Services path, so only the
+  // main entry should be highlighted.
+  const isActive = (link: MenuItem) => link.id !== 'add-service' && pathname === link.href;
 
   const handleSignOut = async () => {
     await signOut();
@@ -116,7 +117,7 @@ export function DashboardSidebar() {
         </div>
 
         {/* User Card */}
-        {isPending ? (
+        {isLoading ? (
           <div className="mb-6 flex animate-pulse items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3">
             <div className="h-10 w-10 rounded-full bg-white/10" />
             <div className="flex-1 space-y-2">
@@ -149,7 +150,7 @@ export function DashboardSidebar() {
           </p>
           {links.map((link) => {
             const Icon = link.icon;
-            const active = isActive(link.href);
+            const active = isActive(link);
             return (
               <Link
                 key={link.id}

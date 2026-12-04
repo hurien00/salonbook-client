@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { Appointment, Service, User } from '@/types';
 import { formatPrice, formatDate } from '@/lib/utils';
 import { toast } from 'sonner';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import {
   Calendar,
   CheckCircle2,
@@ -39,6 +40,7 @@ export default function AdminManageAppointmentsPage() {
   const [search, setSearch] = useState('');
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Appointment | null>(null);
 
   const fetchAppointments = useCallback(
     async (currentStatus: string, currentSearch: string) => {
@@ -115,8 +117,6 @@ export default function AdminManageAppointmentsPage() {
 
   // Cancel appointment (Admin can cancel pending or confirmed)
   const handleCancelAppointment = async (id: string) => {
-    if (!confirm('Are you sure you want to cancel this appointment?')) return;
-
     setActionLoadingId(id);
     try {
       const res = (await api.patch(`/appointments/${id}/admin-cancel`)) as ApiResponse<unknown>;
@@ -133,6 +133,7 @@ export default function AdminManageAppointmentsPage() {
       toast.error(getErrorMessage(err, 'Failed to cancel appointment'));
     } finally {
       setActionLoadingId(null);
+      setCancelTarget(null);
     }
   };
 
@@ -315,7 +316,7 @@ export default function AdminManageAppointmentsPage() {
                         {app.status !== 'cancelled' && (
                           <button
                             type="button"
-                            onClick={() => void handleCancelAppointment(app._id)}
+                            onClick={() => setCancelTarget(app)}
                             disabled={isBusy}
                             className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
                             title="Cancel appointment"
@@ -449,6 +450,18 @@ export default function AdminManageAppointmentsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title="Cancel appointment?"
+        description={`This appointment for ${cancelTarget?.appointmentDate || 'the selected date'} at ${cancelTarget?.timeSlot || 'the selected slot'} will be cancelled. This action cannot be undone.`}
+        confirmLabel="Cancel Appointment"
+        loading={Boolean(cancelTarget && actionLoadingId === cancelTarget._id)}
+        onConfirm={() => cancelTarget && void handleCancelAppointment(cancelTarget._id)}
+        onCancel={() => {
+          if (!actionLoadingId) setCancelTarget(null);
+        }}
+      />
     </div>
   );
 }

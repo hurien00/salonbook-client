@@ -36,7 +36,11 @@ export default function AdminTransactionsPage() {
   };
 
   useEffect(() => {
-    fetchTransactions();
+    const run = async () => {
+      await Promise.resolve();
+      await fetchTransactions();
+    };
+    void run();
   }, []);
 
   const filteredTransactions = transactions.filter((tx) => {

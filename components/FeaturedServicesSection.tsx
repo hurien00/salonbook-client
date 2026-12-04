@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { Service } from '@/types';
 import { formatPrice } from '@/lib/utils';
-import { Clock, Sparkles, ArrowRight, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Clock, Sparkles, ArrowRight, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 
 const DEFAULT_SERVICE_IMAGE =
   'https://images.unsplash.com/photo-1562322140-8baeececf3df?auto=format&fit=crop&w=800&q=80';
@@ -28,12 +29,15 @@ function getShortDescription(text: string | null | undefined, maxLength = 95): s
 export default function FeaturedServicesSection() {
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
 
     const loadFeaturedServices = async () => {
       setLoading(true);
+      setError(null);
       try {
         const res = (await api.get('/services')) as
           | { success?: boolean; data?: Service[] }
@@ -52,9 +56,13 @@ export default function FeaturedServicesSection() {
         if (isMounted) {
           setServices(activeFromDb.slice(0, 6));
         }
-      } catch {
+      } catch (err: unknown) {
         if (isMounted) {
+          const message =
+            err instanceof Error ? err.message : 'Failed to load featured services';
           setServices([]);
+          setError(message);
+          toast.error(message);
         }
       } finally {
         if (isMounted) {
@@ -67,7 +75,7 @@ export default function FeaturedServicesSection() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   return (
     <section className="bg-[#faf9f8] py-16 sm:py-20">
@@ -99,6 +107,24 @@ export default function FeaturedServicesSection() {
           <div className="flex min-h-[260px] flex-col items-center justify-center rounded-3xl border border-stone-200 bg-white">
             <Loader2 className="h-8 w-8 animate-spin text-[#c56117]" />
             <p className="mt-3 text-sm text-stone-500">Loading featured services...</p>
+          </div>
+        ) : error ? (
+          <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-3xl border border-rose-200 bg-white px-6 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+              <AlertCircle className="h-6 w-6" />
+            </div>
+            <h3 className="font-serif text-lg font-bold text-[#422719]">
+              Could Not Load Featured Services
+            </h3>
+            <p className="max-w-sm text-sm text-stone-500">{error}</p>
+            <button
+              type="button"
+              onClick={() => setReloadKey((key) => key + 1)}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#422719] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#331d12]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Try Again</span>
+            </button>
           </div>
         ) : services.length === 0 ? (
           <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-3xl border border-stone-200 bg-white px-6 text-center">

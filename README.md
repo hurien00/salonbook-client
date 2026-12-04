@@ -33,26 +33,32 @@ SalonBook is a role-based salon appointment booking platform. Customers browse s
 ### Authentication and roles
 
 - Email/password sign up and sign in, plus Google OAuth.
+- Passwords must be at least 6 characters and include one uppercase and one lowercase letter. The same rule is enforced by Better Auth on the server.
+- Signup accepts a profile photo either as an ImgBB file upload **or** as an image URL.
 - Public signup is always a customer; admin accounts are provisioned by the server seed script.
-- After sign-in, admins are redirected to `/dashboard/admin` and customers to `/dashboard/customer`. An explicit internal `redirect` query parameter still wins.
+- After sign-in, admins are redirected to `/dashboard/admin` and customers to `/dashboard/customer`. An explicit internal `redirect` query parameter still wins, and Google OAuth returns through `/dashboard` so the role redirect always applies.
 - `/dashboard` resolves the current role and forwards to the correct console.
 - Dashboard layout blocks signed-out users, blocked accounts, and customers who try to open admin pages.
+- Blocked accounts are rejected when the session is created, so they cannot sign in at all (not just get bounced from a dashboard).
+- Navbar and dashboard sidebar read from `AuthContext`, so name/photo changes appear immediately after a profile update.
 
 ### Customer dashboard
 
 - Overview statistics, appointment history, and cancellation of pending requests.
 - Stripe Checkout for confirmed, unpaid appointments.
 - Payment history page listing webhook-verified transactions.
-- Profile editing with name, phone, and ImgBB image upload.
+- Profile editing with name, phone, and either an ImgBB image upload or an image URL.
 - Payment success and cancel result pages.
 
 ### Admin console
 
-- Statistics dashboard.
-- Service management with creation, editing, deletion, active/inactive status, and ImgBB image uploads.
+- Statistics dashboard with retryable error state.
+- Service management with creation, editing, deletion, a one-click active/inactive toggle, and ImgBB image uploads.
+- A dedicated **Add Service** sidebar shortcut (`/dashboard/admin/services?action=new`) separate from **Manage Services**.
 - Appointment confirmation and cancellation.
 - User listing with block/unblock.
 - Transactions table showing customer, service, appointment date, amount, **currency**, Stripe session id, status, and date.
+- All destructive actions use a custom `ConfirmDialog` instead of native `confirm()`.
 
 ## Authentication Flow
 
@@ -142,7 +148,7 @@ Sign in at `/signin`. The app redirects admins to `/dashboard/admin`. If the acc
 | --- | --- | --- |
 | `/` | Public | Home, featured services, dynamic categories. |
 | `/services` | Public | Browse, search, filter, and sort services. |
-| `/services/[id]` | Signed in | Service detail and appointment request form. |
+| `/services/[id]` | Signed in | Service detail and appointment request form. Redirects signed-out visitors to `/signin`; inactive services are admin-only. |
 | `/signin`, `/signup` | Public | Authentication. |
 | `/dashboard` | Signed in | Role-based redirect to the correct console. |
 | `/dashboard/customer` | Customer | Customer overview. |

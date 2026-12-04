@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { Appointment, Service } from '@/types';
 import { formatPrice, formatDate } from '@/lib/utils';
 import { toast } from 'sonner';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import {
   Calendar,
   Clock,
@@ -45,6 +46,7 @@ export default function MyAppointmentsPage() {
   const [selectedAppointment, setSelectedAppointment] = useState<ExtendedAppointment | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<ExtendedAppointment | null>(null);
 
   const fetchAppointments = async () => {
     setLoading(true);
@@ -68,14 +70,14 @@ export default function MyAppointmentsPage() {
   };
 
   useEffect(() => {
-    void fetchAppointments();
+    const run = async () => {
+      await Promise.resolve();
+      await fetchAppointments();
+    };
+    void run();
   }, []);
 
   const handleCancelAppointment = async (id: string) => {
-    if (!confirm('Are you sure you want to cancel this pending appointment request?')) {
-      return;
-    }
-
     setCancellingId(id);
     try {
       const res = (await api.patch(`/appointments/${id}/status`, {
@@ -93,6 +95,7 @@ export default function MyAppointmentsPage() {
       toast.error(message);
     } finally {
       setCancellingId(null);
+      setCancelTarget(null);
     }
   };
 
@@ -272,7 +275,7 @@ export default function MyAppointmentsPage() {
                     {statusLower === 'pending' && (
                       <button
                         type="button"
-                        onClick={() => void handleCancelAppointment(app._id)}
+                        onClick={() => setCancelTarget(app)}
                         disabled={cancellingId === app._id}
                         className="inline-flex items-center space-x-1 rounded-xl border border-rose-200 px-3 py-2 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50"
                       >
@@ -368,6 +371,18 @@ export default function MyAppointmentsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title="Cancel appointment request?"
+        description={`Your pending request for ${cancelTarget?.appointmentDate || 'the selected date'} at ${cancelTarget?.timeSlot || 'the selected slot'} will be cancelled. This cannot be undone.`}
+        confirmLabel="Cancel Request"
+        loading={Boolean(cancelTarget && cancellingId === cancelTarget._id)}
+        onConfirm={() => cancelTarget && void handleCancelAppointment(cancelTarget._id)}
+        onCancel={() => {
+          if (!cancellingId) setCancelTarget(null);
+        }}
+      />
     </div>
   );
 }

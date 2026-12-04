@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useSession } from '@/lib/auth-client';
 import { api, uploadImageFile } from '@/lib/api';
 import { Service } from '@/types';
 import { formatPrice } from '@/lib/utils';
 import { toast } from 'sonner';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import {
   Plus,
   Pencil,
@@ -16,6 +18,7 @@ import {
   ShieldAlert,
   Loader2,
   X,
+  Power,
 } from 'lucide-react';
 
 type SessionUser = {
@@ -57,10 +60,11 @@ const EMPTY_FORM: ServiceFormState = {
   existingImageUrl: '',
 };
 
-export default function AdminServicesPage() {
+function AdminServicesContent() {
   const { data: session, isPending: authLoading } = useSession();
   const user = session?.user as SessionUser | undefined;
   const isAdmin = user?.role === 'admin';
+  const searchParams = useSearchParams();
 
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,6 +72,9 @@ export default function AdminServicesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ServiceFormState>(EMPTY_FORM);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const fetchServices = useCallback(async () => {
     setLoading(true);
@@ -86,11 +93,16 @@ export default function AdminServicesPage() {
   }, []);
 
   useEffect(() => {
-    if (!authLoading && isAdmin) {
-      void fetchServices();
-    } else if (!authLoading) {
-      setLoading(false);
-    }
+    const run = async () => {
+      // Defer so the fetch does not set state synchronously during the effect.
+      await Promise.resolve();
+      if (!authLoading && isAdmin) {
+        await fetchServices();
+      } else if (!authLoading) {
+        setLoading(false);
+      }
+    };
+    void run();
   }, [authLoading, isAdmin, fetchServices]);
 
   useEffect(() => {
@@ -132,6 +144,26 @@ export default function AdminServicesPage() {
     setPreviewUrl(null);
   };
 
+  // The sidebar "Add Service" shortcut opens this page with ?action=new.
+  useEffect(() => {
+    if (searchParams.get('action') !== 'new') return;
+
+    const run = async () => {
+      await Promise.resolve();
+      setEditingId(null);
+      setForm(EMPTY_FORM);
+      setPreviewUrl((prev) => {
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        return null;
+      });
+      const formElement = document.getElementById('service-form');
+      if (formElement) {
+        formElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+    void run();
+  }, [searchParams]);
+
   const handleEditClick = (service: Service) => {
     if (!service._id) return;
     setEditingId(service._id);
@@ -148,21 +180,61 @@ export default function AdminServicesPage() {
     setPreviewUrl(service.image || null);
   };
 
-  const handleDeleteClick = async (id: string) => {
+  const handleDeleteClick = (service: Service) => {
     if (!isAdmin) {
       toast.error('Only Admin can delete services');
       return;
     }
-    if (!confirm('Are you sure you want to delete this service?')) return;
+    setDeleteTarget(service);
+  };
 
+  const confirmDeleteService = async () => {
+    const id = deleteTarget?._id;
+    if (!id) return;
+
+    setDeleting(true);
     try {
       await api.delete(`/services/${id}`);
       toast.success('Service deleted successfully');
       setServices((prev) => prev.filter((item) => item._id !== id));
       if (editingId === id) resetForm();
+      setDeleteTarget(null);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to delete service';
       toast.error(msg);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleToggleStatus = async (service: Service) => {
+    if (!isAdmin || !service._id) return;
+
+    const nextStatus = service.status === 'active' ? 'inactive' : 'active';
+    setTogglingId(service._id);
+    try {
+      const res = (await api.patch(`/services/${service._id}`, { status: nextStatus })) as
+        | { success?: boolean; data?: Service }
+        | Service;
+      const updated =
+        typeof res === 'object' && res !== null && 'data' in res && res.data
+          ? res.data
+          : (res as Service);
+
+      setServices((prev) =>
+        prev.map((item) =>
+          item._id === service._id ? { ...item, ...updated, status: nextStatus } : item,
+        ),
+      );
+      if (editingId === service._id) {
+        setForm((prev) => ({ ...prev, status: nextStatus }));
+      }
+      toast.success(`Service ${nextStatus === 'active' ? 'activated' : 'deactivated'}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to update service status';
+      toast.error(msg);
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -323,6 +395,7 @@ export default function AdminServicesPage() {
       </div>
 
       <form
+        id="service-form"
         onSubmit={(e) => void handleSubmit(e)}
         className="space-y-5 rounded-3xl border border-stone-200/80 bg-white p-6 shadow-2xs"
       >
@@ -530,6 +603,23 @@ export default function AdminServicesPage() {
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
+                    onClick={() => void handleToggleStatus(srv)}
+                    disabled={togglingId === srv._id}
+                    className={`rounded-lg border p-2 transition-colors disabled:opacity-50 ${
+                      srv.status === 'active'
+                        ? 'border-amber-200 text-amber-700 hover:bg-amber-50'
+                        : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                    }`}
+                    title={srv.status === 'active' ? 'Deactivate Service' : 'Activate Service'}
+                  >
+                    {togglingId === srv._id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Power className="h-4 w-4" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleEditClick(srv)}
                     className="rounded-lg border border-stone-200 p-2 text-stone-600 hover:bg-amber-50 hover:text-[#422719]"
                     title="Edit Service"
@@ -538,7 +628,7 @@ export default function AdminServicesPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => srv._id && void handleDeleteClick(srv._id)}
+                    onClick={() => handleDeleteClick(srv)}
                     className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50"
                     title="Delete Service"
                   >
@@ -550,6 +640,32 @@ export default function AdminServicesPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete service?"
+        description={`"${deleteTarget?.serviceName || 'This service'}" will be permanently removed. Existing appointments keep their history, but the service can no longer be booked.`}
+        confirmLabel="Delete Service"
+        loading={deleting}
+        onConfirm={() => void confirmDeleteService()}
+        onCancel={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+      />
     </div>
+  );
+}
+
+export default function AdminServicesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="h-8 w-8 animate-spin text-[#c56117]" />
+        </div>
+      }
+    >
+      <AdminServicesContent />
+    </Suspense>
   );
 }
