@@ -192,7 +192,7 @@ function BrowseServicesContent() {
             </div>
             <h3 className="text-lg font-bold text-[#422719]">No Services Found</h3>
             <p className="mx-auto max-w-sm text-sm text-stone-500">
-              We couldn't find any active salon services matching your selected search or
+              We couldn&apos;t find any active salon services matching your selected search or
               filter criteria.
             </p>
             <button

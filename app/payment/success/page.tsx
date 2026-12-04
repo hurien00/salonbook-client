@@ -60,8 +60,10 @@ function PaymentSuccessContent() {
         } else {
           setError(res.message || 'Payment verification failed');
         }
-      } catch (err: any) {
-        setError(err.message || 'Could not verify payment session');
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error ? err.message : 'Could not verify payment session';
+        setError(message);
       } finally {
         setLoading(false);
       }

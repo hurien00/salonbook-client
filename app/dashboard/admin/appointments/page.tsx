@@ -431,7 +431,7 @@ export default function AdminManageAppointmentsPage() {
                     Customer Message:
                   </span>
                   <p className="mt-1 rounded-xl border border-stone-200/70 bg-[#faf9f8] p-3 text-xs italic text-stone-800">
-                    "{selectedAppointment.message}"
+                    &quot;{selectedAppointment.message}&quot;
                   </p>
                 </div>
               )}

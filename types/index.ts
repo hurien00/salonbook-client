@@ -44,7 +44,7 @@ export type AppointmentStatus =
   | 'Cancelled'
   | 'Completed';
 
-export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
+export type PaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
 
 export interface Appointment {
   _id: string;

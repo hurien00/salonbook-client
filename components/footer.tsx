@@ -161,7 +161,7 @@ export default function Footer() {
 
         {/* Copyright Information */}
         <div className="mt-14 pt-8 border-t border-stone-800 flex flex-col md:flex-row justify-between items-center text-xs text-stone-500">
-          <p>© {new Date().getFullYear()} SalonBook Inc. All rights reserved. Professional Salon Appointment Booking.</p>
+          <p>&copy; {new Date().getFullYear()} SalonBook Inc. All rights reserved. Professional Salon Appointment Booking.</p>
           <div className="flex space-x-6 mt-4 md:mt-0">
             <span className="hover:text-stone-400 cursor-pointer">Privacy Policy</span>
             <span className="hover:text-stone-400 cursor-pointer">Terms of Service</span>

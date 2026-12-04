@@ -104,7 +104,7 @@ export default function MyAppointmentsPage() {
       })) as { success?: boolean; url?: string; message?: string };
 
       if (res?.success && res.url) {
-        window.location.href = res.url;
+        window.location.assign(res.url);
       } else {
         toast.error(res?.message || 'Could not create payment session. Please try again.');
       }
@@ -151,7 +151,7 @@ export default function MyAppointmentsPage() {
           </div>
           <h3 className="text-lg font-bold text-stone-800">No Appointments Yet</h3>
           <p className="mx-auto max-w-sm text-sm text-stone-500">
-            You haven't booked any salon appointments. Explore our luxury services to reserve your first slot!
+            You haven&apos;t booked any salon appointments. Explore our luxury services to reserve your first slot!
           </p>
           <Link
             href="/services"
@@ -350,7 +350,7 @@ export default function MyAppointmentsPage() {
                     Your Message:
                   </span>
                   <p className="mt-1 rounded-xl bg-stone-50 p-3 text-xs italic text-stone-800">
-                    "{selectedAppointment.message}"
+                    &quot;{selectedAppointment.message}&quot;
                   </p>
                 </div>
               )}
