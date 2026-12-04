@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn, signUp } from '@/lib/auth-client';
 import { uploadImageFile } from '@/lib/api';
+import { toast } from 'sonner';
 import {
   User,
   Mail,
@@ -183,8 +184,9 @@ export default function SignUpPage() {
         return;
       }
 
-      // Account created: go straight to the home page.
-      router.push('/');
+      // Account created: the dashboard resolves the correct role for the user.
+      toast.success('Account created successfully! Welcome to SalonBook.');
+      router.push('/dashboard');
       router.refresh();
     } catch {
       setServerError('Something went wrong. Please try again.');

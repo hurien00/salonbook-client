@@ -4,6 +4,7 @@ import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { authClient } from '@/lib/auth-client';
+import { toast } from 'sonner';
 import { Mail, Lock, LogIn, Scissors, AlertCircle } from 'lucide-react';
 
 export type SignInFormData = {
@@ -70,6 +71,7 @@ function SignInForm() {
       const destination =
         redirectTo !== '/' ? redirectTo : role === 'admin' ? '/dashboard/admin' : '/dashboard/customer';
 
+      toast.success('Signed in successfully.');
       router.refresh();
       router.push(destination);
     } catch (err) {
