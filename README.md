@@ -4,7 +4,8 @@ SalonBook is a role-based salon appointment booking platform. Customers browse s
 
 - Client repository: <https://github.com/hurien00/salonbook-client>
 - Server repository: <https://github.com/hurien00/salonbook-server>
-- Live site: _not deployed yet — see [Deployment](#deployment)_
+- Live site: <https://salonbook-client-ten-iota.vercel.app>
+- Live API: <https://salonbook-server-sable-omega.vercel.app>
 - Local app: <http://localhost:3000>
 - Local API: <http://localhost:5000>
 
@@ -196,21 +197,27 @@ Sign in at `/signin`. The app redirects admins to `/dashboard/admin`. If the acc
 
 ## Deployment
 
-The client is ready for Vercel: it is a standard Next.js 16 App Router app with no build-time secrets beyond the environment variables below. The API can be hosted separately (Render/Railway); the `/server-api` rewrite keeps browser requests same-origin.
+Both the client and the Express API are deployed on Vercel:
+
+- Client: <https://salonbook-client-ten-iota.vercel.app>
+- API: <https://salonbook-server-sable-omega.vercel.app>
+
+The `/server-api` rewrite keeps browser requests same-origin even though the API is a separate Vercel project.
 
 ### 1. Deploy the API first
 
-Follow the deployment notes in the [server README](https://github.com/hurien00/salonbook-server#deployment-notes) and note the API origin, for example `https://salonbook-api.onrender.com`.
+Follow the deployment notes in the [server README](https://github.com/hurien00/salonbook-server#deployment-notes). The server exports the Express app, so Vercel detects it automatically. Note the production origin, for example `https://salonbook-server-sable-omega.vercel.app`.
 
 ### 2. Import the client into Vercel
 
 1. Push this repository to GitHub, then in Vercel choose **Add New > Project** and import the repo. Vercel auto-detects Next.js (`npm run build`).
 2. Add the environment variables below for the **Production** environment (and Preview if you use it).
 3. Deploy, then open the generated URL.
+4. In **Project Settings > Deployment Protection**, disable Vercel Authentication (SSO) so the site is publicly reachable.
 
 | Variable | Value |
 | --- | --- |
-| `BETTER_AUTH_URL` | Deployed client origin, e.g. `https://salonbook.vercel.app` |
+| `BETTER_AUTH_URL` | Deployed client origin, e.g. `https://salonbook-client-ten-iota.vercel.app` |
 | `BETTER_AUTH_DB_URI` | Atlas connection string, identical to the API |
 | `BETTER_AUTH_SECRET` | Same long random secret as the API |
 | `JWT_ISSUER` | `salonbook` |
@@ -220,18 +227,18 @@ Follow the deployment notes in the [server README](https://github.com/hurien00/s
 | `GOOGLE_CLIENT_ID` | Google OAuth client id |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key |
-| `API_PROXY_TARGET` | Deployed API origin, e.g. `https://salonbook-api.onrender.com` |
+| `API_PROXY_TARGET` | Deployed API origin, e.g. `https://salonbook-server-sable-omega.vercel.app` |
 
 Do not set `NEXT_PUBLIC_API_URL` unless you want direct cross-origin API calls; leaving it empty uses the same-origin proxy.
 
-> `API_PROXY_TARGET` is read by `next.config.ts` at build time, so set it before the first deployment (or redeploy after changing it).
+> `API_PROXY_TARGET` is read by `next.config.ts` at build time, so set it before the first deployment (or redeploy after changing it). `BETTER_AUTH_URL` is read at runtime; redeploy after changing it.
 
 ### 3. Finish the third-party callbacks
 
-- Add `https://<client-host>/api/auth/callback/google` to the Google OAuth authorized redirect URIs. Also set the OAuth consent screen to production if needed.
-- Register `https://<api-host>/webhooks/stripe` (or `/api/webhooks/stripe`) in Stripe for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired`, then set `STRIPE_WEBHOOK_SECRET` on the server.
+- Add `https://salonbook-client-ten-iota.vercel.app/api/auth/callback/google` to the Google OAuth authorized redirect URIs. Also set the OAuth consent screen to production if needed.
+- Register `https://salonbook-server-sable-omega.vercel.app/webhooks/stripe` (or `/api/webhooks/stripe`) in Stripe for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired`, then set `STRIPE_WEBHOOK_SECRET` on the API project.
 - Checkout success and cancel URLs are created by the API and point back to `/payment/success` and `/payment/cancel`.
-- Seed the evaluation admin account once the API has the production database: `npm run seed:admin` in the server repository (see the server README).
+- The evaluation admin account already exists in the shared Atlas database. To re-seed it, run `npm run seed:admin` in the server repository (see the server README).
 
 ### 4. Post-deploy checklist
 
