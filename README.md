@@ -26,7 +26,7 @@ SalonBook is a role-based salon appointment booking platform. Customers browse s
 
 - Home page with a hero banner, featured active services, database-driven service categories, and salon highlights.
 - Browse services with search by name, category filtering, and price sorting.
-- Service detail page with full information and an appointment request form.
+- Service detail page with full information and an appointment request form (sign-in required).
 - Custom 404 (`not-found.tsx`) and global error (`error.tsx`) boundaries.
 
 ### Authentication and roles
@@ -41,6 +41,7 @@ SalonBook is a role-based salon appointment booking platform. Customers browse s
 
 - Overview statistics, appointment history, and cancellation of pending requests.
 - Stripe Checkout for confirmed, unpaid appointments.
+- Payment history page listing webhook-verified transactions.
 - Profile editing with name, phone, and ImgBB image upload.
 - Payment success and cancel result pages.
 
@@ -140,11 +141,12 @@ Sign in at `/signin`. The app redirects admins to `/dashboard/admin`. If the acc
 | --- | --- | --- |
 | `/` | Public | Home, featured services, dynamic categories. |
 | `/services` | Public | Browse, search, filter, and sort services. |
-| `/services/[id]` | Public | Service detail and appointment request form. |
+| `/services/[id]` | Signed in | Service detail and appointment request form. |
 | `/signin`, `/signup` | Public | Authentication. |
 | `/dashboard` | Signed in | Role-based redirect to the correct console. |
 | `/dashboard/customer` | Customer | Customer overview. |
 | `/dashboard/customer/appointments` | Customer | Appointment history and cancellation. |
+| `/dashboard/customer/transactions` | Customer | Payment/transaction history. |
 | `/dashboard/customer/profile` | Customer | Profile editing and image upload. |
 | `/dashboard/admin` | Admin | Admin statistics. |
 | `/dashboard/admin/services` | Admin | Service CRUD. |
