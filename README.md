@@ -11,6 +11,16 @@ SalonBook is a role-based salon appointment booking platform. Customers browse s
 
 > Deployment note: production URLs are environment-driven. Set `BETTER_AUTH_URL` to the deployed client URL and `API_PROXY_TARGET` to the deployed API URL. Every API call then flows through the same-origin `/server-api` rewrite, so Better Auth cookies work even when the API lives on another domain.
 
+## Assignment 9 Submission
+
+| Item | Value |
+| --- | --- |
+| Admin email | `admin@gmail.com` |
+| Admin password | `Abcde1\` |
+| Live site | <https://salonbook-client-ten-iota.vercel.app> |
+| Client repository | <https://github.com/hurien00/salonbook-client> |
+| Server repository | <https://github.com/hurien00/salonbook-server> |
+
 ## Tech Stack
 
 - **Framework:** Next.js 16 (App Router) with React 19
@@ -137,11 +147,11 @@ The JWT variables and `BETTER_AUTH_SECRET` must be identical on the client and s
 
 | Field | Value |
 | --- | --- |
-| Email | `admin@salonbook.com` |
-| Password | `Admin@12345` |
+| Email | `admin@gmail.com` |
+| Password | `Abcde1\` |
 | Role | `admin` |
 
-Sign in at `/signin`. The app redirects admins to `/dashboard/admin`. If the account is missing, run `npm run seed:admin` in the server repository.
+Sign in at `/signin`. The app redirects admins to `/dashboard/admin`. The account already exists in the shared Atlas database and is also the default created by `npm run seed:admin` in the server repository when `ADMIN_EMAIL` / `ADMIN_PASSWORD` are unset. The seed script never overwrites an existing password; to reset it, update the credential directly through Better Auth or re-seed a fresh database.
 
 ## Main Routes
 
@@ -235,7 +245,11 @@ Do not set `NEXT_PUBLIC_API_URL` unless you want direct cross-origin API calls; 
 
 ### 3. Finish the third-party callbacks
 
-- Add `https://salonbook-client-ten-iota.vercel.app/api/auth/callback/google` to the Google OAuth authorized redirect URIs. Also set the OAuth consent screen to production if needed.
+- In **Google Cloud Console → APIs & Services → Credentials**, edit the OAuth 2.0 Web client and add these **Authorized redirect URIs**:
+  - `http://localhost:3000/api/auth/callback/google`
+  - `https://salonbook-client-ten-iota.vercel.app/api/auth/callback/google`
+
+  Add the matching **Authorized JavaScript origins** (`http://localhost:3000` and the deployed origin). Without these, Google returns `Error 400: redirect_uri_mismatch` and the "Continue with Google" buttons cannot complete sign-in. If the OAuth consent screen is in **Testing**, add test users or publish the app.
 - Register `https://salonbook-server-sable-omega.vercel.app/webhooks/stripe` (or `/api/webhooks/stripe`) in Stripe for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired`, then set `STRIPE_WEBHOOK_SECRET` on the API project.
 - Checkout success and cancel URLs are created by the API and point back to `/payment/success` and `/payment/cancel`.
 - The evaluation admin account already exists in the shared Atlas database. To re-seed it, run `npm run seed:admin` in the server repository (see the server README).
